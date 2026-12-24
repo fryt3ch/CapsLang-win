@@ -1,6 +1,3 @@
-// CapsLang: короткое нажатие CapsLock меняет язык, долгое переключает CapsLock.
-// Аргумент: порог долгого нажатия в мс (по умолчанию 300).
-// 0: язык меняется сразу по нажатию, Shift+CapsLock работает как обычный CapsLock.
 #include <windows.h>
 #include <cwchar>
 #include <vector>
@@ -23,7 +20,6 @@ void StopTimer()
     g_timer = 0;
 }
 
-// Из хука только ставим сообщение в очередь, чтобы быстро вернуть управление.
 void PostSwitchLanguage()
 {
     PostThreadMessageW(g_mainThreadId, kSwitchLanguage, 0, 0);
@@ -31,7 +27,7 @@ void PostSwitchLanguage()
 
 void OnCapsDown()
 {
-    if (g_state != Caps::Released) return; // автоповтор
+    if (g_state != Caps::Released) return;
     g_state = Caps::Pressed;
 
     if (g_longPressMs == 0)
@@ -87,7 +83,6 @@ LRESULT CALLBACK HookProc(int code, WPARAM wParam, LPARAM lParam)
         return CallNextHookEx(nullptr, code, wParam, lParam);
     }
 
-    // LLKHF_UP вместо WM_KEYDOWN: с Alt приходит WM_SYSKEYDOWN.
     if (key.flags & LLKHF_UP)
         OnCapsUp();
     else
@@ -123,7 +118,7 @@ void SwitchLanguage()
     }
 }
 
-} // namespace
+}
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int)
 {
@@ -134,8 +129,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int)
             g_longPressMs = static_cast<UINT>(ms);
     }
 
-    // Имя то же, что в C#-версии: обе сразу не запустятся.
-    const HANDLE mutex = CreateMutexW(nullptr, TRUE, L"CapsLang_NET_Mutex");
+    const HANDLE mutex = CreateMutexW(nullptr, TRUE, L"frytech_CapsLang_Mutex");
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
 
     g_mainThreadId = GetCurrentThreadId();
