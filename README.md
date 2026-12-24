@@ -1,11 +1,9 @@
-
 <h1 align="center">
   CapsLang
 </h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet" alt=".NET 10.0" />
-  <img src="https://img.shields.io/badge/AOT-✓-512BD4?style=flat-square&logo=dotnet" alt="AOT" />
+  <img src="https://img.shields.io/badge/C++-17-00599C?style=flat-square&logo=cplusplus" alt="C++17" />
   <img src="https://img.shields.io/badge/Windows-✓-0078D6?style=flat-square&logo=windows" alt="Windows" />
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" />
 </p>
@@ -13,20 +11,20 @@
 <p align="center">
   <b>CapsLock → Language Switch.</b><br/>
 Remaps CapsLock to keyboard layout toggle via a low-level keyboard hook.<br/>
-No config, no tray icon, no dependencies. Runs entirely in the background.
+No config file, no tray icon, no dependencies. Runs entirely in the background.
 </p>
 
 <p align="center">
-  <b>Windows only.</b> Works on Windows 7 / 8 / 10 / 11 (and all Windows Server versions since 2008 R2).
+  <b>Windows only.</b> Windows 10 / 11.
 </p>
 
 ---
 
 ## How It Works
 
-Hooks `WH_KEYBOARD_LL` globally. Uses `unsafe` pointer access for zero-allocation, sub-millisecond key processing.
+Installs a global `WH_KEYBOARD_LL` hook using the plain Win32 API.
 
-The hook only classifies key events; the actual language switch is deferred to the message loop via a thread message, so no `SendInput`/window calls run inside the low-level hook (which would risk Windows silently removing it on timeout). Switching posts `WM_INPUTLANGCHANGEREQUEST` to the focused window, so it does not depend on the `Win+Space` hotkey.
+The hook only classifies key events; the language switch is deferred to the message loop via a thread message, keeping the hook fast (Windows may silently remove a slow low-level hook). Switching posts `WM_INPUTLANGCHANGEREQUEST` to the focused window, so it does not depend on the `Win+Space` hotkey.
 
 **Two modes:**
 
@@ -52,50 +50,45 @@ CapsLang-x64.exe [timeout_ms]
 ```powershell
 CapsLang-x64.exe                    # 300ms (default)
 CapsLang-x64.exe 500                # 500ms
-CapsLang-x64.exe 0                  # legacy mode (no long-press, Shift+CapsLock = real CapsLock)
+CapsLang-x64.exe 0                  # legacy mode
 ```
 
 ## Download
 
-Pre-built AOT-published executables are available in [Releases](https://github.com/fryt3ch/CapsLang-win/releases).
+Pre-built executables are available in [Releases](https://github.com/fryt3ch/CapsLang-win/releases).
 
 | File | Architecture |
 |------|-------------|
 | `CapsLang-x64.exe` | Intel / AMD 64-bit (most common) |
 | `CapsLang-x86.exe` | 32-bit (legacy systems) |
-| `CapsLang-arm64.exe` | Windows on ARM (Surface Pro X/9/11, etc.) |
+| `CapsLang-arm64.exe` | Windows on ARM |
 
-- **Zero dependencies** — no .NET runtime, no VC++ redistributable, nothing
-- Just download, pick your architecture, and run
+The C++ runtime is linked statically, so no VC++ Redistributable is needed. Download the file for your architecture and run it.
 
 ## Building from Source
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Visual Studio (or Build Tools) with the **Desktop development with C++** workload
+- CMake 3.20+
 
-### Publish as AOT
-
-Choose the target runtime for your architecture:
+### Build
 
 ```powershell
-# Intel / AMD 64-bit
-dotnet publish -c Release -r win-x64 -o publish-x64 `
-  -p:PublishAot=true -p:DebugType=none `
-  CapsLang.cs
-
-# 32-bit
-dotnet publish -c Release -r win-x86 -o publish-x86 `
-  -p:PublishAot=true -p:DebugType=none `
-  CapsLang.cs
-
-# ARM64
-dotnet publish -c Release -r win-arm64 -o publish-arm64 `
-  -p:PublishAot=true -p:DebugType=none `
-  CapsLang.cs
+cmake -S . -B build -A x64          # or: -A Win32, -A ARM64 (needs ARM64 build tools)
+cmake --build build --config Release
 ```
 
-Each outputs a standalone `CapsLang.exe` in its respective `publish-*` folder.
+The executable is written to `build\Release\CapsLang.exe`. Use a separate build folder for each architecture.
+
+### Releases
+
+Every push to `main`/`master` and every pull request is built by GitHub Actions for x64, x86 and ARM64. Pushing a `v*` tag also publishes a release:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
 
 ## Auto-start via Task Scheduler
 
@@ -106,39 +99,34 @@ Run the tool automatically when you log in.
 1. Open **Task Scheduler** → **Create Task**
 2. **General** tab: check *Run with highest privileges*
 3. **Triggers** tab: **New** → *Begin the task:* `At logon` → *Specific user* (your account)
-4. **Actions** tab: **New** → *Action:* `Start a program` → *Program:* full path to `CapsLang.exe` → *Add arguments (optional):* e.g. `500` or `0`
+4. **Actions** tab: **New** → *Action:* `Start a program` → *Program:* full path to the exe → *Add arguments (optional):* e.g. `500` or `0`
 5. **Settings** tab: uncheck *Stop the task if it runs longer than* (otherwise the process will be killed after 3 days by default)
 6. **Conditions** tab: uncheck everything
 7. OK to save
 
-### PowerShell (one-liner)
+### PowerShell
 
 ```powershell
-$exePath = "C:\Path\To\CapsLang.exe"
-$arguments = ""                    # 300ms (default)
-# $arguments = "500"               # 500ms
-# $arguments = "0"                 # legacy mode (no long-press, Shift+CapsLock = real CapsLock)
+$exePath = "C:\Path\To\CapsLang-x64.exe"
+$arguments = ""                    # e.g. "500" or "0"
 
-$action = New-ScheduledTaskAction -Execute $exePath -Argument $arguments
-$trigger = New-ScheduledTaskTrigger -AtLogOn
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType InteractiveToken -RunLevel Highest
+$action = New-ScheduledTaskAction -Execute $exePath
+if ($arguments) { $action.Arguments = $arguments }
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]0)
 
 Register-ScheduledTask -TaskName CapsLang -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force
 ```
 
-Replace `C:\Path\To\CapsLang.exe` with the actual absolute path to your executable.
+Run it in an elevated PowerShell and replace the path with the actual absolute path to your executable.
 
 ## Stopping / Removing
 
 ```powershell
 # Kill the process
-Stop-Process -Name CapsLang -Force
+Stop-Process -Name CapsLang* -Force
 
 # Remove from autostart
 Unregister-ScheduledTask -TaskName CapsLang -Confirm:$false
 ```
-
-## License
-
-MIT
