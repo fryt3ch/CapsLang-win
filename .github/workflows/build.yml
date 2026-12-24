@@ -1,0 +1,55 @@
+name: build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, platform: x64 }
+          - { arch: x86, platform: Win32 }
+          - { arch: arm64, platform: ARM64 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -S . -B build -A ${{ matrix.platform }}
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Rename
+        run: Copy-Item build/Release/CapsLang.exe CapsLang-${{ matrix.arch }}.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CapsLang-${{ matrix.arch }}
+          path: CapsLang-${{ matrix.arch }}.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: CapsLang-*
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" CapsLang-*.exe --repo "$GITHUB_REPOSITORY" --generate-notes
