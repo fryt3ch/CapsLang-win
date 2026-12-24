@@ -26,11 +26,13 @@ No config, no tray icon, no dependencies. Runs entirely in the background.
 
 Hooks `WH_KEYBOARD_LL` globally. Uses `unsafe` pointer access for zero-allocation, sub-millisecond key processing.
 
+The hook only classifies key events; the actual language switch is deferred to the message loop via a thread message, so no `SendInput`/window calls run inside the low-level hook (which would risk Windows silently removing it on timeout). Switching posts `WM_INPUTLANGCHANGEREQUEST` to the focused window, so it does not depend on the `Win+Space` hotkey.
+
 **Two modes:**
 
 | Mode | Behavior |
 |------|----------|
-| **Long-press** (default, 300ms) | Tap CapsLock → language switch via `Win+Space` (`SendInput`). Hold CapsLock (300ms) → real CapsLock toggle. |
+| **Long-press** (default, 300ms) | Tap CapsLock → switch to the next input language. Hold CapsLock (300ms) → real CapsLock toggle. |
 | **Legacy** (`0` as arg) | CapsLock always switches language instantly. Press **Shift + CapsLock** for normal CapsLock toggle (passthrough). |
 
 A named mutex prevents multiple instances. Holding CapsLock in legacy mode switches the language only once per press.
